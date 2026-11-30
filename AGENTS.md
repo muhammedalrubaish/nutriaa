@@ -30,9 +30,9 @@ npm run db:create-admin  # ⚠️ يكتب في القاعدة (مدير الن�
 - **Supabase:** المشروع `zzvkiqjjwqvzjhhayhrt` في منظمة NAQLA (حساب عبدالله الأول). *(المرجع من ملاحظات المشروع؛ لم يُتحقق منه بأداة Supabase في هذه الجولة.)*
 - **الاتصال:** من الخادم فقط (`lib/db.js`) عبر `DATABASE_URL` (Transaction pooler، منفذ 6543). لا Supabase Auth ولا مفتاح anon؛ تسجيل الدخول بكوكي موقّعة (`SESSION_SECRET`، كلمات المرور bcrypt).
 - **RLS:** مفعّل على كل الجداول **بدون أي سياسات** عمدًا (واجهة Supabase العامة لا تكشف شيئًا). لا تطفئ RLS ولا تضف سياسات للعموم.
-- **الترحيلات:** `db/migrations/NNN_name.sql` بترقيم ثلاثي متسلسل (`001_schema` … `008_orders_unique_slot_no_name`)، idempotent، ويتتبعها `npm run db:migrate` في جدول `schema_migrations`. الإطلاق على الإنتاج تم بملفات `deploy/*.sql` في Supabase SQL Editor (انظر `deploy/DEPLOY-PLAN.md`).
+- **الترحيلات:** `db/migrations/NNN_name.sql` بترقيم ثلاثي متسلسل (`001_schema` … `010_order_edits_and_user_permissions`)، idempotent، ويتتبعها `npm run db:migrate` في جدول `schema_migrations`. الإطلاق على الإنتاج تم بملفات `deploy/*.sql` في Supabase SQL Editor (انظر `deploy/DEPLOY-PLAN.md`).
 - **الجداول الرئيسية:** `users`, `departments`, `menu`, `orders`, `meal_library`, `notes`, `note_recipients`, `note_reads`, `push_subscriptions`, `settings` (منها المفتاح `menu_changes` لآخر 20 تعديل على القائمة).
-- **قيود مهمة:** `orders.meal_date` عمود مولَّد (أقرب تاريخ بتوقيت الرياض يوافق `day`)؛ منع التكرار بـ`orders_unique_slot` (005) و`orders_unique_bed_slot` (008: نفس السرير والوجبة باسم آخر = تكرار من 2026-11-19). التطبيق يطبّق نفس القاعدة قبل الحفظ.
+- **قيود مهمة:** `orders.meal_date` عمود مولَّد (أقرب تاريخ بتوقيت الرياض يوافق `day`)؛ منع التكرار بـ`orders_unique_slot` (005) و`orders_unique_bed_slot` (008: نفس السرير والوجبة باسم آخر = تكرار من 2026-11-19). من 009 ينقسم كل فهرس إلى زوج: واحد لغير المخصصة وواحد للمخصصة، فيجوز طلب مخصص واحد بجانب اختيار عادي في نفس السرير والوجبة، ويبقى منع تكرار الاختيار العادي كما هو. التطبيق يطبّق نفس القاعدة قبل الحفظ؛ الأخصائية ومن فوقها فقط يضيفون المخصص أو الإضافات (`options`) على طلب قائم دون إلغاء الاختيار. ملف الإنتاج: `deploy/2026-11-custom-alongside.sql` — لا يُطبَّق إلا بعد موافقة عبدالله.
 
 ## 4) متغيرات البيئة (أسماء فقط)
 `DATABASE_URL`, `SESSION_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` (للسكربت المحلي فقط)، و`VERCEL_GIT_COMMIT_SHA` / `NEXT_PUBLIC_APP_VERSION` (رقم النسخة). القالب في `.env.example`.
@@ -57,6 +57,11 @@ npm run db:create-admin  # ⚠️ يكتب في القاعدة (مدير الن�
 - **لا نشر ولا تعديل على القاعدة الحية بدون موافقة عبدالله الصريحة.**
 - **قواعد خاصة بنيوتريا:**
   - الوجبات المخصصة (`meal_type = 'custom'`) تُستبعد من ترتيب الوجبات والنسب والمقارنات، وتبقى في الإجماليات (`tests/customMealsExcluded.test.js`).
+  - الأخصائية (والمشرف والمدير) تضيف وجبة مخصصة و/أو إضافات (زبادي، عصير، … في `orders.options`) على طلب قائم أدخله الموزّع، دون إلغاء اختيار المريض أو المرافق. الموزّعة لا تقدر على ذلك. منع التكرار للاختيار العادي يبقى (`tests/specialistAddons.test.js`).
+  - الأخصائية تعدّل طلباً محفوظاً (`PERMS.EDIT_ORDERS` + `PUT /api/orders`) دون إلغاء اختياره؛ كل تعديل يُحفظ في `order_edits` مع الاسم والدور والوقت والتغيير، ويظهر في السجل بختم «تعديل بواسطة الأخصائية…» (`tests/orderEdits.test.js`).
+  - طباعة بطاقة مريض أو مرافق واحدة لوحدها من السجل (`printOneOrderCard`)، بنفس قواعد الطباعة: نفس الصفحة، A4 من الجوال، والبطاقة لا تنقسم (`tests/printOne.test.js`).
+  - زر لغة عربي/إنجليزي في تسجيل الدخول والشريط، يقلب RTL/LTR ويحفظ الاختيار في `localStorage` (`ui-lang`). عنوان النظام وحقوق النشر وصيغة «عن النظام» القانونية تبقى بالعربي (`tests/i18n.test.js`).
+  - مدير النظام/المدير يمنح أو يمنع كل صلاحية لحساب أقل منه (`users.permissions` يتجاوز افتراضي الدور، ولا يغيّر صلاحيات حسابه) (`tests/permissions.test.js`). ملف الإنتاج: `deploy/2026-11-edits-and-permissions.sql` — بعد 009، ولا يُطبَّق إلا بعد موافقة عبدالله.
   - الجرسان في الهيدر مقصودان: واحد لقائمة التنبيهات، والثاني لتفعيل/إيقاف إشعارات الجوال. لا تدمجهما.
   - تعديل القائمة يرسل تنبيه جرس (أسبوع) وإشعار جوال لمن يُدخل الطلبات عدا من عدّلها؛ ومرسل الملاحظة لا يصله إشعارها.
   - كل التواريخ و«اليوم» بتوقيت `Asia/Riyadh` (`lib/time.js`).

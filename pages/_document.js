@@ -1,7 +1,7 @@
 import { Html, Head, Main, NextScript } from 'next/document'
 
 const THEME_SCRIPT =
-  "(function(){try{var t=localStorage.getItem('theme')||'dark';var r=document.documentElement;if(t==='dark')r.classList.add('dark');else r.classList.remove('dark');}catch(e){}})();"
+  "(function(){try{var t=localStorage.getItem('theme')||'dark';var r=document.documentElement;if(t==='dark')r.classList.add('dark');else r.classList.remove('dark');var l=localStorage.getItem('ui-lang')||'ar';r.lang=l==='en'?'en':'ar';r.dir=l==='en'?'ltr':'rtl';}catch(e){}})();"
 
 export default function Document() {
   return (

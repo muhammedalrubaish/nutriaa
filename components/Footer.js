@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useRef } from 'react'
 import { COPYRIGHT } from '@/lib/constants'
+import { useLang } from '@/components/LangProvider'
 
 // © footer, same markup and look as the Cafeteria app (cafeteria/src/components/Footer.tsx): centred © text and
 // «عن النظام» on its own line. Pinned to the screen on every page (Abdullah 19 Nov «ثبت الحقوق في جميع الصفحات
@@ -42,11 +43,12 @@ export default function Footer() {
       root.style.removeProperty('--footer-real')
     }
   }, [pathname])
+  const { dir, t } = useLang()
   return (
-    <footer ref={bar} data-testid="app-footer" className="app-footer print:hidden" dir="rtl">
+    <footer ref={bar} data-testid="app-footer" className="app-footer print:hidden" dir={dir}>
       <span className="app-footer-text">{COPYRIGHT}</span>
       <Link href="/about" className="app-footer-link" data-testid="about-link">
-        عن النظام
+        {t('footer.about')}
       </Link>
     </footer>
   )

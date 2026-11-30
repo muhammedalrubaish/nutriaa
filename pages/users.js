@@ -5,7 +5,8 @@ import Nav from '@/components/Nav'
 import Spinner from '@/components/Spinner'
 import { Alert, Modal, ModalButtons, PageHeader, TextField } from '@/components/forms'
 import { useAuth } from '@/lib/useAuth'
-import { PERMS, assignableRoles, canManageUser, rankOf, roleName } from '@/lib/roles'
+import { PERMS, PERM_LABELS, PERM_LIST, ROLES, assignableRoles, canManageUser, rankOf, roleName } from '@/lib/roles'
+import { useLang } from '@/components/LangProvider'
 import { APP_TITLE } from '@/lib/constants'
 
 const ROLE_ICONS = { sysadmin: Crown, manager: Star, supervisor: ShieldCheck, distributor: ClipboardEdit, specialist: Download }
@@ -20,6 +21,7 @@ const EMPTY = { name: '', username: '', password: '', role: 'distributor' }
 
 export default function Users() {
   const { user, loading } = useAuth({ requirePerm: PERMS.MANAGE_USERS })
+  const { dir } = useLang()
   const [users, setUsers] = useState([])
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState('')
@@ -86,7 +88,7 @@ export default function Users() {
   }
 
   return (
-    <div className="min-h-screen app-bg" dir="rtl">
+    <div className="min-h-screen app-bg" dir={dir}>
       <Head>
         <title>إدارة الموظفين | {APP_TITLE}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -194,7 +196,8 @@ export default function Users() {
 }
 
 function EditUser({ me, target, onClose, onSaved }) {
-  const [form, setForm] = useState({ name: target.name, role: target.role, password: '' })
+  const { lang, t } = useLang()
+  const [form, setForm] = useState({ name: target.name, role: target.role, password: '', permissions: target.permissions || {} })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
@@ -208,7 +211,7 @@ function EditUser({ me, target, onClose, onSaved }) {
       const r = await fetch('/api/users', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: target.id, name: form.name, role: form.role, password: form.password || undefined }),
+        body: JSON.stringify({ id: target.id, name: form.name, role: form.role, password: form.password || undefined, permissions: target.id === me.id ? undefined : form.permissions }),
       })
       const d = await r.json()
       if (r.ok) onSaved()
@@ -235,7 +238,16 @@ function EditUser({ me, target, onClose, onSaved }) {
         {target.id === me.id ? (
           <p className="text-xs muted">لا يمكنك تغيير صلاحية حسابك ({roleName(target.role)}).</p>
         ) : (
-          <RolePicker roles={assignableRoles(me.role)} value={form.role} onChange={(v) => set('role', v)} />
+          <>
+            <RolePicker roles={assignableRoles(me.role)} value={form.role} onChange={(v) => set('role', v)} />
+            <PermEditor
+              role={form.role}
+              permissions={form.permissions}
+              lang={lang}
+              t={t}
+              onChange={(permissions) => set('permissions', permissions)}
+            />
+          </>
         )}
         <Alert>{error}</Alert>
         <ModalButtons onCancel={onClose} busy={busy} />
@@ -267,6 +279,47 @@ function RolePicker({ roles, value, onChange }) {
                 <p className={`text-xs ${on ? 'text-white/80' : 'muted'}`}>{r.desc}</p>
               </div>
             </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+
+function PermEditor({ role, permissions, onChange, lang, t }) {
+  const base = new Set(ROLES[role]?.perms || [])
+  const setOne = (id, value) => {
+    const next = { ...permissions }
+    if (value === 'default') delete next[id]
+    else next[id] = value === 'on'
+    onChange(next)
+  }
+  return (
+    <div className="space-y-2">
+      <label className="text-sm muted">{t('users.perms')}</label>
+      <p className="text-xs muted">{t('users.permsHint')}</p>
+      <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+        {PERM_LIST.map((id) => {
+          const current = permissions[id]
+          const defOn = base.has(id)
+          const value = current === true ? 'on' : current === false ? 'off' : 'default'
+          return (
+            <div key={id} className="flex items-center justify-between gap-2 rounded-xl card-2 p-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{PERM_LABELS[id]?.[lang] || PERM_LABELS[id]?.ar || id}</p>
+                <p className="text-xs muted">{t('users.permDefault')}: {defOn ? t('users.permAllowed') : t('users.permDenied')}</p>
+              </div>
+              <select
+                value={value}
+                onChange={(e) => setOne(id, e.target.value)}
+                className="field rounded-lg p-1.5 text-xs shrink-0"
+              >
+                <option value="default">{t('users.permDefault')}</option>
+                <option value="on">{t('users.permOn')}</option>
+                <option value="off">{t('users.permOff')}</option>
+              </select>
+            </div>
           )
         })}
       </div>
