@@ -117,7 +117,7 @@ export default function Import() {
   }
 
   return (
-    <div className="min-h-screen app-bg">
+    <div className="min-h-screen app-bg" dir="rtl">
       <Head>
         <title>استيراد بيانات Excel | {APP_TITLE}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />

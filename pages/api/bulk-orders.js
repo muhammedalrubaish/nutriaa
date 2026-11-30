@@ -28,7 +28,7 @@ export default route({
           continue
         }
         try {
-          await insertOrder(value, user, { allowAlongside: false })
+          await insertOrder(value, user)
           imported++
         } catch (e) {
           if (e instanceof DuplicateOrderError) {

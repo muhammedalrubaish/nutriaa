@@ -5,7 +5,6 @@ import {
   Building2, CalendarDays, ClipboardEdit, FileSpreadsheet, Info, LayoutDashboard, ListChecks, LogOut, MoreHorizontal, Users,
 } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
-import LangToggle from './LangToggle'
 import { DynamicIsland, NotificationsBell, PushToggle } from './notifications'
 import { can, PERMS } from '@/lib/roles'
 import { APP_SUBTITLE, APP_TITLE } from '@/lib/constants'
@@ -13,17 +12,16 @@ import { clearAuthCache } from '@/lib/useAuth'
 import { invalidateDepartments } from '@/lib/useDepartments'
 import { useLive } from '@/lib/useLive'
 import { splitNav } from '@/lib/nav'
-import { useLang } from '@/components/LangProvider'
 
 const ITEMS = [
-  { href: '/', key: 'nav.dashboard', icon: LayoutDashboard, perm: PERMS.VIEW_DASHBOARD },
-  { href: '/orders', key: 'nav.orders', icon: ClipboardEdit, perm: PERMS.CREATE_ORDERS },
-  { href: '/list', key: 'nav.list', icon: ListChecks, perm: PERMS.VIEW_REPORTS },
-  { href: '/menu', key: 'nav.menu', icon: CalendarDays, perm: PERMS.CREATE_ORDERS },
-  { href: '/import', key: 'nav.import', icon: FileSpreadsheet, perm: PERMS.MANAGE_USERS },
-  { href: '/users', key: 'nav.users', icon: Users, perm: PERMS.MANAGE_USERS },
-  { href: '/departments', key: 'nav.departments', icon: Building2, perm: PERMS.MANAGE_USERS },
-  { href: '/about', key: 'nav.about', icon: Info, perm: null },
+  { href: '/', label: 'المؤشرات', icon: LayoutDashboard, perm: PERMS.VIEW_DASHBOARD },
+  { href: '/orders', label: 'إدخال طلب', icon: ClipboardEdit, perm: PERMS.CREATE_ORDERS },
+  { href: '/list', label: 'السجل', icon: ListChecks, perm: PERMS.VIEW_REPORTS },
+  { href: '/menu', label: 'القائمة', icon: CalendarDays, perm: PERMS.CREATE_ORDERS },
+  { href: '/import', label: 'استيراد', icon: FileSpreadsheet, perm: PERMS.MANAGE_USERS },
+  { href: '/users', label: 'الموظفون', icon: Users, perm: PERMS.MANAGE_USERS },
+  { href: '/departments', label: 'الأقسام', icon: Building2, perm: PERMS.MANAGE_USERS },
+  { href: '/about', label: 'عن النظام', icon: Info, perm: null },
 ]
 
 // Kept across client-side navigations so the bell doesn't flash empty on every page.
@@ -31,7 +29,6 @@ let cachedNotifs = null
 
 export default function Nav({ user }) {
   const router = useRouter()
-  const { dir, t } = useLang()
   const [data, setData] = useState(cachedNotifs)
   const [moreOpen, setMoreOpen] = useState(false)
 
@@ -65,16 +62,16 @@ export default function Nav({ user }) {
     router.replace('/login')
   }
 
-  const items = ITEMS.filter((i) => !i.perm || can(user, i.perm)).map((i) => ({ ...i, label: t(i.key) }))
+  const items = ITEMS.filter((i) => !i.perm || can(user?.role, i.perm))
   const { shown, more } = splitNav(items)
   const moreActive = more.some((i) => i.href === router.pathname)
 
   return (
     <>
       <DynamicIsland data={data} />
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-gradient-to-l from-navy to-navy-700 text-white shadow-lg shadow-navy/20" dir={dir}>
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-gradient-to-l from-navy to-navy-700 text-white shadow-lg shadow-navy/20" dir="rtl">
         <div className="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
-          <Link href="/about" className="flex items-center gap-2.5 min-w-0" title={t('nav.about')}>
+          <Link href="/about" className="flex items-center gap-2.5 min-w-0" title="عن النظام">
             <img src="/qhc-logo.jpeg" alt="تجمع القصيم الصحي" className="h-9 w-9 rounded-lg object-cover shrink-0 bg-white" />
             <div className="leading-tight min-w-0">
               {/* Wraps on narrow phones instead of being cut off. */}
@@ -99,11 +96,10 @@ export default function Nav({ user }) {
           <div className="flex items-center gap-0.5 shrink-0 [&_button]:text-sky-100">
             <PushToggle />
             <NotificationsBell user={user} data={data} setData={updateData} />
-            <LangToggle />
             <ThemeToggle />
             <button
               onClick={logout}
-              title={t('nav.logout')}
+              title="تسجيل الخروج"
               className="p-2 rounded-xl hover:text-rose-300 hover:bg-white/10 transition-colors"
             >
               <LogOut size={19} />
@@ -113,8 +109,8 @@ export default function Nav({ user }) {
       </header>
       {moreOpen && (
         <>
-          <button aria-label={t('nav.close')} className="lg:hidden fixed inset-0 z-30 bg-black/30" onClick={() => setMoreOpen(false)} />
-          <div className="lg:hidden fixed inset-x-2 z-40 card rounded-2xl shadow-2xl p-1.5 grid gap-0.5 bottom-[calc(var(--nav-real,4.6rem)+var(--footer-real,calc(2.6rem+env(safe-area-inset-bottom,0px))))]" role="menu" dir={dir}>
+          <button aria-label="إغلاق" className="lg:hidden fixed inset-0 z-30 bg-black/30" onClick={() => setMoreOpen(false)} />
+          <div className="lg:hidden fixed inset-x-2 z-40 card rounded-2xl shadow-2xl p-1.5 grid gap-0.5 bottom-[calc(var(--nav-real,4.6rem)+var(--footer-real,calc(2.6rem+env(safe-area-inset-bottom,0px))))]" role="menu" dir="rtl">
             {more.map((i) => {
               const Icon = i.icon
               const active = router.pathname === i.href
@@ -132,7 +128,7 @@ export default function Nav({ user }) {
           </div>
         </>
       )}
-      <nav data-bottom-nav className="lg:hidden fixed inset-x-0 z-30 card border-x-0 border-b-0 backdrop-blur-xl app-bottom-nav" dir={dir}>
+      <nav data-bottom-nav className="lg:hidden fixed inset-x-0 z-30 card border-x-0 border-b-0 backdrop-blur-xl app-bottom-nav" dir="rtl">
         <div className="max-w-6xl mx-auto flex items-stretch justify-around">
           {shown.map((i) => (
             <Tab key={i.href} item={i} active={router.pathname === i.href} />
@@ -148,7 +144,7 @@ export default function Nav({ user }) {
               <div className={`p-1.5 rounded-xl ${moreActive || moreOpen ? 'bg-sky-500/15' : ''}`}>
                 <MoreHorizontal size={21} />
               </div>
-              <span className="text-[10px] font-bold whitespace-nowrap">{t('nav.more')}</span>
+              <span className="text-[10px] font-bold whitespace-nowrap">المزيد</span>
             </button>
           )}
         </div>

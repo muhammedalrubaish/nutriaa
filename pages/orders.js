@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import Head from 'next/head'
-import { AlertTriangle, CheckCircle, ClipboardEdit, Coffee, PenLine, Plus, Utensils, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle, ClipboardEdit, Coffee, PenLine, Utensils } from 'lucide-react'
 import Nav from '@/components/Nav'
 import Spinner from '@/components/Spinner'
 import BedMap from '@/components/BedMap'
 import { useAuth } from '@/lib/useAuth'
 import { useDepartments } from '@/lib/useDepartments'
-import { canAddOnExistingOrder, PERMS } from '@/lib/roles'
-import { OPTIONAL_ITEMS, APP_TITLE, MEAL_TIMES, WEEK_DAYS, labelOf } from '@/lib/constants'
-import { mealPickerNames } from '@/lib/mealLibrary'
+import { PERMS } from '@/lib/roles'
+import { APP_TITLE, MEAL_TIMES, WEEK_DAYS } from '@/lib/constants'
 import { useLive } from '@/lib/useLive'
-import { useLang } from '@/components/LangProvider'
 
 const OPTIONAL_SLOTS = [
   { id: 'opt1', key: 'optionalItem' },
@@ -35,8 +33,6 @@ const EMPTY = {
   mealTime: 'lunch',
   mealChoice: '',
   customMeal: '',
-  extras: [],
-  extraText: '',
   notes: '',
 }
 
@@ -45,15 +41,12 @@ const DEPT_GRID = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'gr
 
 export default function Orders() {
   const { user, loading } = useAuth({ requirePerm: PERMS.CREATE_ORDERS })
-  const { dir, lang, t } = useLang()
   const { departments, byId } = useDepartments({ enabled: !!user })
   const [form, setForm] = useState(EMPTY)
   const [menu, setMenu] = useState(null)
-  const [extraNames, setExtraNames] = useState(OPTIONAL_ITEMS)
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
   const [duplicate, setDuplicate] = useState('')
-  const [successMsg, setSuccessMsg] = useState('')
   // Button lock (note 7): set synchronously, so a second tap before React re-renders is ignored.
   const busy = useRef(false)
   // Submit key for the order on screen; kept across retries of the same content, renewed after a save.
@@ -64,19 +57,8 @@ export default function Orders() {
       .then((r) => r.json())
       .then((d) => setMenu(d.menu))
       .catch(() => {})
-  const loadExtras = () =>
-    fetch('/api/meals')
-      .then((r) => r.json())
-      .then((d) => {
-        const names = mealPickerNames(d.meals || [], d.hidden || []).optional
-        if (names.length) setExtraNames(names)
-      })
-      .catch(() => {})
   useEffect(() => {
-    if (user) {
-      loadMenu()
-      loadExtras()
-    }
+    if (user) loadMenu()
   }, [user])
   // A menu edit elsewhere shows up here within seconds (note 10).
   useLive(loadMenu, !!user)
@@ -84,22 +66,7 @@ export default function Orders() {
   if (loading || !user) return <Spinner />
 
   const dept = byId[form.department]
-  const canAddOnExisting = canAddOnExistingOrder(user.role)
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
-  const toggleExtra = (name) =>
-    setForm((f) => ({
-      ...f,
-      extras: f.extras.includes(name) ? f.extras.filter((x) => x !== name) : [...f.extras, name],
-    }))
-  const addExtraText = () => {
-    const name = form.extraText.trim()
-    if (!name) return
-    setForm((f) => ({
-      ...f,
-      extras: f.extras.some((x) => x.toLowerCase() === name.toLowerCase()) ? f.extras : [...f.extras, name],
-      extraText: '',
-    }))
-  }
   const dayMenu = form.day && menu ? menu[form.day] : null
   // Note 6: up to three optional meals per day; optional and custom need a main meal on that day's menu.
   const optionals = OPTIONAL_SLOTS.map((o) => ({ ...o, name: dayMenu?.[o.key] || '' })).filter((o) => o.name)
@@ -120,16 +87,12 @@ export default function Orders() {
     if (busy.current) return
     setError('')
     setDuplicate('')
-    setSuccessMsg('')
-    if (!form.day) return setError(t('orders.err.day'))
-    if (noMain) return setError(t('orders.err.noMain'))
-    if (!form.department || !form.room || !form.bed) return setError(t('orders.err.slot'))
-    if (!form.patientName.trim()) return setError(t('orders.err.name'))
-    const extras = form.extras.map((x) => x.trim()).filter(Boolean)
-    const attachOnly = !form.mealChoice && extras.length > 0
-    if (!form.mealChoice && !attachOnly) return setError(t('orders.err.meal'))
-    if (attachOnly && !canAddOnExisting) return setError(t('orders.err.meal'))
-    if (form.mealChoice === 'custom' && !form.customMeal.trim()) return setError(t('orders.err.custom'))
+    if (!form.day) return setError('الرجاء اختيار اليوم')
+    if (noMain) return setError('لا توجد وجبة أساسية لهذا اليوم في القائمة — لا يمكن إدخال طلب له')
+    if (!form.department || !form.room || !form.bed) return setError('الرجاء تعبئة القسم والغرفة والسرير')
+    if (!form.patientName.trim()) return setError('الرجاء كتابة الاسم')
+    if (!form.mealChoice) return setError('الرجاء اختيار الوجبة')
+    if (form.mealChoice === 'custom' && !form.customMeal.trim()) return setError('الرجاء كتابة اسم الوجبة المخصصة')
     const payload = {
       department: form.department,
       room: form.room,
@@ -138,11 +101,10 @@ export default function Orders() {
       personType: form.personType,
       day: form.day,
       mealTime: form.mealTime,
-      mainMeal: attachOnly ? '' : resolvedMeal,
-      mealType: attachOnly ? '' : mealType,
-      options: extras,
+      mainMeal: resolvedMeal,
+      mealType,
+      options: [],
       notes: form.notes,
-      attachOnly,
     }
     const sig = JSON.stringify(payload)
     if (submitKey.current.sig !== sig || !submitKey.current.key) submitKey.current = { key: newSubmitKey(), sig }
@@ -158,11 +120,6 @@ export default function Orders() {
       if (r.ok) {
         submitKey.current = { key: null, sig: '' }
         setStatus('success')
-        setSuccessMsg(
-          d.attached || d.attachedTo
-            ? t('orders.attached')
-            : '',
-        )
         setForm((f) => ({
           ...EMPTY,
           department: f.department,
@@ -172,21 +129,18 @@ export default function Orders() {
           day: f.day,
           mealTime: f.mealTime,
         }))
-        setTimeout(() => {
-          setStatus('idle')
-          setSuccessMsg('')
-        }, 2500)
+        setTimeout(() => setStatus('idle'), 2000)
       } else if (r.status === 409) {
         // Already registered: who entered it and when (note 7).
-        setDuplicate(d?.error || t('orders.dupTitle'))
+        setDuplicate(d?.error || 'هذا الطلب مسجّل مسبقًا')
         setStatus('idle')
       } else {
-        setError(d?.error || t('orders.err.save'))
+        setError(d?.error || 'تعذّر حفظ الطلب')
         setStatus('idle')
       }
     } catch {
       // The same submit key is reused on retry, so a request that did reach the server is not saved twice.
-      setError(t('orders.err.network'))
+      setError('خطأ في الاتصال بالشبكة — أعد المحاولة')
       setStatus('idle')
     } finally {
       busy.current = false
@@ -194,9 +148,9 @@ export default function Orders() {
   }
 
   return (
-    <div className="min-h-screen app-bg" dir={dir}>
+    <div className="min-h-screen app-bg" dir="rtl">
       <Head>
-        <title>{t('nav.orders')} | {APP_TITLE}</title>
+        <title>إدخال طلب | {APP_TITLE}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
       <Nav user={user} />
@@ -206,44 +160,44 @@ export default function Orders() {
             <ClipboardEdit size={22} />
           </div>
           <div>
-            <h2 className="text-2xl font-bold">{t('orders.title')}</h2>
-            <p className="text-sm muted">{t('orders.subtitle')}</p>
+            <h2 className="text-2xl font-bold">إدخال طلب وجبة</h2>
+            <p className="text-sm muted">للمريض أو المرافق</p>
           </div>
         </div>
 
         <form onSubmit={submit} className="space-y-5">
           <section className="card rounded-3xl p-6 space-y-5">
-            <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">{t('orders.step1')}</p>
-            <Field label={t('orders.day')}>
+            <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">الخطوة ١ — البيانات</p>
+            <Field label="اليوم">
               <div className="grid grid-cols-7 gap-1">
                 {WEEK_DAYS.map((d) => (
                   <Toggle key={d.id} compact active={form.day === d.id} onClick={() => setForm((f) => ({ ...f, day: d.id, mealChoice: '' }))}>
-                    {labelOf(d, lang)}
+                    {d.name}
                   </Toggle>
                 ))}
               </div>
             </Field>
             <div className="grid grid-cols-2 gap-3 items-end">
-              <Field label={t('orders.name')}>
+              <Field label="الاسم">
                 <input
                   value={form.patientName}
                   onChange={(e) => set('patientName', e.target.value)}
-                  placeholder={t('orders.namePlaceholder')}
+                  placeholder="اكتب الاسم..."
                   className="w-full field rounded-xl p-3"
                 />
               </Field>
-              <Field label={t('orders.type')}>
+              <Field label="النوع">
                 <div className="grid grid-cols-2 gap-2">
                   <Toggle active={form.personType === 'patient'} onClick={() => set('personType', 'patient')}>
-                    {t('orders.patient')}
+                    مريض
                   </Toggle>
                   <Toggle active={form.personType === 'companion'} onClick={() => set('personType', 'companion')}>
-                    {t('orders.companion')}
+                    مرافق
                   </Toggle>
                 </div>
               </Field>
             </div>
-            <Field label={t('orders.department')}>
+            <Field label="القسم">
               <div className={`grid ${DEPT_GRID[departments.length] || 'grid-cols-3 sm:grid-cols-4'} gap-1.5`}>
                 {departments.map((d) => (
                   <Toggle
@@ -252,45 +206,45 @@ export default function Orders() {
                     active={form.department === d.id}
                     onClick={() => setForm((f) => ({ ...f, department: d.id, room: '' }))}
                   >
-                    {labelOf(d, lang)}
+                    {d.name}
                   </Toggle>
                 ))}
               </div>
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label={t('orders.room')}>
+              <Field label="رقم الغرفة">
                 <select
                   value={form.room}
                   onChange={(e) => set('room', e.target.value)}
                   disabled={!dept}
                   className="w-full h-12 field rounded-xl px-3 disabled:opacity-50"
                 >
-                  <option value="">{dept ? t('orders.pickRoom') : t('orders.pickDeptFirst')}</option>
+                  <option value="">{dept ? 'اختر الغرفة' : 'اختر القسم أولاً'}</option>
                   {dept?.rooms.map((n) => (
                     <option key={n} value={n}>
-                      {t('orders.roomN')} {n}
+                      غرفة {n}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label={t('orders.mealTime')}>
+              <Field label="وقت الوجبة">
                 {/* Same height as the room select next to it. */}
                 <div className="grid grid-cols-3 gap-1.5">
                   {MEAL_TIMES.map((m) => (
                     <Toggle key={m.id} className="h-12 px-1 text-sm" active={form.mealTime === m.id} onClick={() => set('mealTime', m.id)}>
-                      {labelOf(m, lang)}
+                      {m.name}
                     </Toggle>
                   ))}
                 </div>
               </Field>
             </div>
-            <Field label={t('orders.bed')}>
+            <Field label="السرير">
               <BedMap selected={Number(form.bed)} onSelect={(n) => set('bed', n)} />
             </Field>
           </section>
 
           <section className="card rounded-3xl p-6 space-y-4">
-            <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">{t('orders.step2')}</p>
+            <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">الخطوة ٢ — اختيار الوجبة</p>
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
@@ -304,17 +258,17 @@ export default function Orders() {
                   {form.mealChoice === 'main' && <CheckCircle size={18} className="absolute top-4 left-4 text-green-600" />}
                   <div className="flex items-center gap-2 mb-2">
                     <Utensils size={18} className="text-green-600" />
-                    <span className="text-xs font-bold text-green-600">{t('orders.main')}</span>
+                    <span className="text-xs font-bold text-green-600">الوجبة الأساسية</span>
                   </div>
-                  <p className="text-lg font-bold">{dayMenu?.mainMeal || (form.day ? t('orders.unspecified') : t('orders.pickDayFirst'))}</p>
+                  <p className="text-lg font-bold">{dayMenu?.mainMeal || (form.day ? 'غير محددة' : 'اختر اليوم أولاً')}</p>
                 </button>
                 {optionals.length === 0 ? (
                   <div className="rounded-2xl p-5 border-2 border-transparent card-2 opacity-40">
                     <div className="flex items-center gap-2 mb-2">
                       <Coffee size={18} className="text-sky-500" />
-                      <span className="text-xs font-bold text-sky-500">{t('orders.optional')}</span>
+                      <span className="text-xs font-bold text-sky-500">الوجبات الاختيارية</span>
                     </div>
-                    <p className="text-lg font-bold">{t('orders.noOptional')}</p>
+                    <p className="text-lg font-bold">لا توجد وجبة اختيارية</p>
                   </div>
                 ) : (
                   optionals.map((o, i) => (
@@ -331,7 +285,7 @@ export default function Orders() {
                       <div className="flex items-center gap-2 mb-2">
                         <Coffee size={18} className="text-sky-500" />
                         <span className="text-xs font-bold text-sky-500">
-                          {t('orders.optionalN')}{optionals.length > 1 ? ` ${i + 1}` : ''}
+                          الوجبة الاختيارية{optionals.length > 1 ? ` ${i + 1}` : ''}
                         </span>
                       </div>
                       <p className="text-lg font-bold">{o.name}</p>
@@ -342,7 +296,7 @@ export default function Orders() {
               {noMain && (
                 <div className="text-sm text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex gap-2 items-start">
                   <AlertTriangle size={18} className="shrink-0 mt-0.5" />
-                  {t('orders.err.noMainDay')}
+                  لا توجد وجبة أساسية لهذا اليوم في القائمة الأسبوعية، لذلك لا يمكن إدخال طلب له. اطلب من المشرف تحديث القائمة.
                 </div>
               )}
               <button
@@ -359,7 +313,7 @@ export default function Orders() {
                   ) : (
                     <PenLine size={18} className="text-violet-400 shrink-0" />
                   )}
-                  <span className="text-sm font-bold text-violet-400">{t('orders.custom')}</span>
+                  <span className="text-sm font-bold text-violet-400">وجبة مخصصة — اكتب من عندك</span>
                 </div>
               </button>
               {form.mealChoice === 'custom' && (
@@ -367,94 +321,24 @@ export default function Orders() {
                   autoFocus
                   value={form.customMeal}
                   onChange={(e) => set('customMeal', e.target.value)}
-                  placeholder={t('orders.customPlaceholder')}
+                  placeholder="اكتب اسم الوجبة..."
                   className="w-full field rounded-xl p-3 text-base"
                 />
               )}
-
-              <div className="pt-2 space-y-3 border-t border-black/5 dark:border-white/10">
-                <div>
-                  <p className="text-sm font-medium muted">{t('orders.extras')}</p>
-                  {canAddOnExisting && (
-                    <p className="text-xs muted mt-1">
-                      {t('orders.extrasHint')}
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {extraNames.map((name) => {
-                    const on = form.extras.includes(name)
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => toggleExtra(name)}
-                        className={`rounded-full px-3 py-1.5 text-sm border transition-colors ${
-                          on
-                            ? 'bg-sky-600 border-sky-500 text-white font-bold'
-                            : 'card-2 hover:border-sky-500/40'
-                        }`}
-                      >
-                        {name}
-                      </button>
-                    )
-                  })}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={form.extraText}
-                    onChange={(e) => set('extraText', e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        addExtraText()
-                      }
-                    }}
-                    placeholder={t('orders.extraOther')}
-                    className="flex-1 field rounded-xl p-3 text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={addExtraText}
-                    className="shrink-0 rounded-xl px-3 card-2 hover:border-sky-500/40"
-                    aria-label={t('orders.add')}
-                  >
-                    <Plus size={18} />
-                  </button>
-                </div>
-                {form.extras.some((x) => !extraNames.includes(x)) && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {form.extras.filter((x) => !extraNames.includes(x)).map((name) => (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => toggleExtra(name)}
-                        className="rounded-full px-3 py-1.5 text-sm bg-sky-600 border border-sky-500 text-white font-bold inline-flex items-center gap-1"
-                      >
-                        {name}
-                        <X size={12} />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           </section>
 
           <section className="card rounded-3xl p-6 space-y-4">
-            <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">{t('orders.step3')}</p>
-            <Field label={t('orders.notes')}>
+            <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">الخطوة ٣ — حفظ</p>
+            <Field label="ملاحظات (اختياري)">
               <textarea
                 value={form.notes}
                 onChange={(e) => set('notes', e.target.value)}
                 rows={2}
-                placeholder={t('orders.notesPlaceholder')}
+                placeholder="حساسية، بدون ملح، طلب خاص..."
                 className="w-full field rounded-xl p-3 resize-none"
               />
             </Field>
-            {successMsg && status === 'success' && (
-              <div className="text-sm text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3 text-center">{successMsg}</div>
-            )}
             {error && (
               <div className="text-sm text-rose-500 bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 text-center">{error}</div>
             )}
@@ -462,7 +346,7 @@ export default function Orders() {
               <div role="alert" className="text-sm text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 flex gap-2 items-start">
                 <AlertTriangle size={18} className="shrink-0 mt-0.5" />
                 <span>
-                  <b className="block">{t('orders.dupTitle')}</b>
+                  <b className="block">طلب مكرر — لم يُحفظ</b>
                   {duplicate}
                 </span>
               </div>
@@ -477,10 +361,10 @@ export default function Orders() {
                 <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : status === 'success' ? (
                 <>
-                  <CheckCircle size={22} /> {t('orders.saved')}
+                  <CheckCircle size={22} /> تم الحفظ
                 </>
               ) : (
-                t('orders.save')
+                'حفظ الطلب'
               )}
             </button>
           </section>

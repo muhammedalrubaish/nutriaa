@@ -4,8 +4,6 @@ import { useRouter } from 'next/router'
 import { motion } from 'framer-motion'
 import { LogIn } from 'lucide-react'
 import ThemeToggle from '@/components/ThemeToggle'
-import LangToggle from '@/components/LangToggle'
-import { useLang } from '@/components/LangProvider'
 import { homeFor } from '@/lib/roles'
 import { APP_SUBTITLE, APP_TITLE } from '@/lib/constants'
 
@@ -15,7 +13,6 @@ export default function Login() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
-  const { dir, t } = useLang()
 
   const submit = async (e) => {
     e.preventDefault()
@@ -28,23 +25,22 @@ export default function Login() {
         body: JSON.stringify({ username, password }),
       })
       const d = await r.json()
-      if (r.ok) router.replace(homeFor(d.user))
-      else setError(d.error || t('login.error'))
+      if (r.ok) router.replace(homeFor(d.user.role))
+      else setError(d.error || 'تعذّر تسجيل الدخول')
     } catch {
-      setError(t('login.network'))
+      setError('خطأ في الاتصال بالشبكة')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen app-bg flex items-center justify-center p-6" dir={dir}>
+    <div className="min-h-screen app-bg flex items-center justify-center p-6" dir="rtl">
       <Head>
-        <title>{t('login.title')} | {APP_TITLE}</title>
+        <title>تسجيل الدخول | {APP_TITLE}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
-      <div className="absolute top-4 inset-x-4 flex items-center justify-between">
-        <LangToggle className="hover:bg-black/5 dark:hover:bg-white/10" />
+      <div className="absolute top-4 left-4">
         <ThemeToggle />
       </div>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm">
@@ -59,18 +55,18 @@ export default function Login() {
         </div>
         <form onSubmit={submit} className="card rounded-3xl p-7 space-y-5 backdrop-blur-xl">
           <div className="space-y-2">
-            <label className="text-sm muted">{t('login.username')}</label>
+            <label className="text-sm muted">اسم المستخدم</label>
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full field rounded-xl p-3 transition-colors"
-              placeholder={t('login.username')}
+              placeholder="اسم المستخدم"
               autoComplete="username"
               autoFocus
             />
           </div>
           <div className="space-y-2">
-            <label className="text-sm muted">{t('login.password')}</label>
+            <label className="text-sm muted">كلمة المرور</label>
             <input
               type="password"
               value={password}
@@ -91,7 +87,7 @@ export default function Login() {
               <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
               <>
-                <LogIn size={18} /> {t('login.submit')}
+                <LogIn size={18} /> دخول
               </>
             )}
           </button>

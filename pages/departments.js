@@ -97,7 +97,7 @@ export default function Departments() {
   }
 
   return (
-    <div className="min-h-screen app-bg">
+    <div className="min-h-screen app-bg" dir="rtl">
       <Head>
         <title>إدارة الأقسام | {APP_TITLE}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />

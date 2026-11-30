@@ -1,20 +1,13 @@
 import { query } from '@/lib/db'
 import { route } from '@/lib/api'
-import { isYmd } from '@/lib/time'
 import { PERMS } from '@/lib/roles'
-import { DuplicateOrderError, deptMap, duplicateMessage, getOrderById, listOrderEdits, noMainMealError, notifyNewOrders, readMenu, rowToOrder, saveOrder, updateOrder, validateOrder } from '@/lib/repo'
+import { isYmd } from '@/lib/time'
+import { DuplicateOrderError, deptMap, duplicateMessage, insertOrder, noMainMealError, notifyNewOrders, readMenu, rowToOrder, validateOrder } from '@/lib/repo'
 
 export default route({
   GET: {
     perm: PERMS.VIEW_REPORTS,
     handle: async (req, res) => {
-      const oneId = String(req.query.id || '')
-      if (oneId) {
-        const order = await getOrderById(oneId)
-        if (!order) return res.status(404).json({ error: 'الطلب غير موجود' })
-        const edits = await listOrderEdits(oneId)
-        return res.status(200).json({ order, edits })
-      }
       const where = []
       const params = []
       const { department, date, user } = req.query
@@ -61,44 +54,15 @@ export default route({
       if (noMain) return res.status(400).json({ error: noMain })
       let order
       try {
-        order = await saveOrder(value, user)
+        order = await insertOrder(value, user)
       } catch (e) {
-        if (e instanceof DuplicateOrderError) {
-          return res.status(409).json({ error: duplicateMessage(e.existing), duplicate: e.existing })
-        }
-        if (e.status === 400) return res.status(400).json({ error: e.message })
-        throw e
+        if (!(e instanceof DuplicateOrderError)) throw e
+        return res.status(409).json({ error: duplicateMessage(e.existing), duplicate: e.existing })
       }
-      // A replayed submit key, or extras attached to an existing order, is not a new announcement.
+      // A replayed submit key is the same order, already announced.
       if (order.replay) return res.status(200).json({ order })
-      if (order.attached) return res.status(200).json({ order, attached: true })
       await notifyNewOrders(user, { order, deptName: depts[order.department]?.name })
-      const body = { order }
-      if (order.attachedTo) {
-        body.attachedTo = order.attachedTo
-        body.attachedExtras = !!order.attachedExtras
-      }
-      return res.status(201).json(body)
-    },
-  },
-  PUT: {
-    perm: PERMS.EDIT_ORDERS,
-    handle: async (req, res, user) => {
-      const id = String(req.body?.id || req.query.id || '')
-      if (!id) return res.status(400).json({ error: 'المعرّف مطلوب' })
-      const depts = await deptMap()
-      let order
-      try {
-        order = await updateOrder(id, req.body || {}, user, depts)
-      } catch (e) {
-        if (e instanceof DuplicateOrderError) {
-          return res.status(409).json({ error: duplicateMessage(e.existing), duplicate: e.existing })
-        }
-        if (e.status) return res.status(e.status).json({ error: e.message })
-        throw e
-      }
-      const edits = await listOrderEdits(id)
-      return res.status(200).json({ order, edits })
+      return res.status(201).json({ order })
     },
   },
   DELETE: {

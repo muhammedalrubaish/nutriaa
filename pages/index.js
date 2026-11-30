@@ -96,8 +96,8 @@ export default function Dashboard() {
   const person = stats?.byPersonType || { patient: 0, companion: 0 }
   const byUser = stats?.byUser || []
   const maxUser = Math.max(1, ...byUser.map((u) => u.total))
-  const canExport = can(user, PERMS.EXPORT_REPORTS)
-  const canNotes = can(user, PERMS.SEND_NOTES)
+  const canExport = can(user.role, PERMS.EXPORT_REPORTS)
+  const canNotes = can(user.role, PERMS.SEND_NOTES)
   const userOptions = nameLabels(stats?.users)
   const userName = userOptions.find((u) => u.username === userFilter)?.label || ''
   const scope = `${range.label}${userFilter ? ` · ${userName}` : ''}`
@@ -140,7 +140,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen app-bg">
+    <div className="min-h-screen app-bg" dir="rtl">
       <Head>
         <title>تقرير الوجبات الاختيارية | {APP_TITLE}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />

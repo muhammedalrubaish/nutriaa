@@ -30,7 +30,7 @@ export default function Menu() {
   const [preview, setPreview] = useState(null) // note 9: { draft, errors, days, fileName }
   const [dirty, setDirty] = useState(false)
   const fileRef = useRef(null)
-  const editable = can(user, PERMS.EDIT_MENU)
+  const editable = can(user?.role, PERMS.EDIT_MENU)
 
   const loadMenu = () =>
     fetch('/api/menu')
@@ -126,7 +126,7 @@ export default function Menu() {
   }
 
   return (
-    <div className="min-h-screen app-bg">
+    <div className="min-h-screen app-bg" dir="rtl">
       <Head>
         <title>القائمة الأسبوعية | {APP_TITLE}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />

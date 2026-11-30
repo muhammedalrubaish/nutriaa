@@ -13,7 +13,7 @@ export default route({
     handle: async (req, res, user) => {
       const today = riyadhDate()
       // Order notifications go to whoever reviews orders, not to the staff entering them.
-      const withOrders = can(user, PERMS.VIEW_REPORTS)
+      const withOrders = can(user.role, PERMS.VIEW_REPORTS)
       const [departments, minDaily, counts, notes, orders, menuChanges] = await Promise.all([
         listDepartments(),
         getMinDaily(),
