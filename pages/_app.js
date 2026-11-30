@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import '@/styles/globals.css'
 import Footer from '@/components/Footer'
+import ErrorBoundary from '@/components/ErrorBoundary'
 import { useAppUpdate } from '@/lib/useAppUpdate'
 import PullToRefresh from '@/components/PullToRefresh'
 import { LangProvider, useLang } from '@/components/LangProvider'
+import { installClientErrorHooks } from '@/lib/clientError'
 
 function Shell({ Component, pageProps }) {
   const updatePending = useAppUpdate()
@@ -28,11 +30,20 @@ function Shell({ Component, pageProps }) {
 
 export default function App({ Component, pageProps }) {
   useEffect(() => {
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
+    try {
+      installClientErrorHooks()
+    } catch { /* ignore */ }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {})
+      }
+    } catch { /* ignore */ }
   }, [])
   return (
-    <LangProvider>
-      <Shell Component={Component} pageProps={pageProps} />
-    </LangProvider>
+    <ErrorBoundary>
+      <LangProvider>
+        <Shell Component={Component} pageProps={pageProps} />
+      </LangProvider>
+    </ErrorBoundary>
   )
 }

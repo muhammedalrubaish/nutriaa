@@ -12,6 +12,14 @@ describe('per-user permission overrides', () => {
       .toEqual({ create_orders: true, delete_orders: false })
   })
 
+  it('normalizePermissions never throws on bad input', () => {
+    expect(normalizePermissions(null)).toEqual({})
+    expect(normalizePermissions('not-json')).toEqual({})
+    expect(normalizePermissions('{"create_orders":true}')).toEqual({ create_orders: true })
+    expect(normalizePermissions([true])).toEqual({})
+    expect(normalizePermissions(1)).toEqual({})
+  })
+
   it('can() still works with a role string, and honors overrides on a user object', () => {
     expect(can('distributor', PERMS.VIEW_REPORTS)).toBe(false)
     const dist = { role: 'distributor', permissions: { view_reports: true, create_orders: false } }

@@ -32,11 +32,15 @@ describe('language toggle', () => {
     expect(el.dir).toBe('rtl')
   })
 
-  it('applies the stored language before paint, next to the theme script', () => {
+  it('keeps lang and dir out of the blocking theme script, and applies them in useEffect', () => {
     const src = readFileSync(new URL('../pages/_document.js', import.meta.url), 'utf8')
-    expect(src).toMatch(/ui-lang/)
-    expect(src).toMatch(/r\.dir=l==='en'\?'ltr':'rtl'/)
-    expect(src).toMatch(/r\.lang=l==='en'\?'en':'ar'/)
+    const provider = readFileSync(new URL('../components/LangProvider.js', import.meta.url), 'utf8')
+    expect(src).toMatch(/localStorage\.getItem\('theme'\)/)
+    expect(src).not.toMatch(/ui-lang/)
+    expect(src).not.toMatch(/r\.dir\s*=/)
+    expect(src).not.toMatch(/r\.lang\s*=/)
+    expect(provider).toMatch(/useEffect/)
+    expect(provider).toMatch(/applyLangToDocument\(lang\)/)
   })
 
   it('shows the toggle on login (for foreign distributors) and in the nav', () => {

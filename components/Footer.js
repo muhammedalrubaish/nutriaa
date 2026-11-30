@@ -15,32 +15,49 @@ export default function Footer() {
   const bar = useRef(null)
   useEffect(() => {
     const el = bar.current
+    if (typeof document === 'undefined' || !el) return
     const root = document.documentElement
-    if (!el) return
     let nav = null
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => set()) : null
-    function set() {
-      const n = document.querySelector('[data-bottom-nav]')
-      if (n !== nav) {
-        if (nav) ro?.unobserve(nav)
-        nav = n
-        if (nav) ro?.observe(nav, { box: 'border-box' })
+    const observe = (node, opts) => {
+      if (!ro || !node) return
+      try {
+        if (opts) ro.observe(node, opts)
+        else ro.observe(node)
+      } catch {
+        try { ro.observe(node) } catch { /* older WebKit without options */ }
       }
-      const navH = nav && getComputedStyle(nav).display !== 'none' ? Math.ceil(nav.getBoundingClientRect().height) : 0
-      root.style.setProperty('--nav-real', `${navH}px`)
-      root.style.setProperty('--footer-real', `${Math.ceil(el.getBoundingClientRect().height)}px`)
+    }
+    function set() {
+      try {
+        const n = document.querySelector('[data-bottom-nav]')
+        if (n !== nav) {
+          if (nav) { try { ro.unobserve(nav) } catch { /* ignore */ } }
+          nav = n
+          observe(nav, { box: 'border-box' })
+        }
+        const navH = nav && getComputedStyle(nav).display !== 'none' ? Math.ceil(nav.getBoundingClientRect().height) : 0
+        root.style.setProperty('--nav-real', `${navH}px`)
+        root.style.setProperty('--footer-real', `${Math.ceil(el.getBoundingClientRect().height)}px`)
+      } catch { /* ignore */ }
     }
     set()
-    ro?.observe(el, { box: 'border-box' })
-    ro?.observe(document.body)
-    window.addEventListener('resize', set)
-    window.addEventListener('orientationchange', set)
+    observe(el, { box: 'border-box' })
+    observe(document.body)
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', set)
+      window.addEventListener('orientationchange', set)
+    }
     return () => {
-      ro?.disconnect()
-      window.removeEventListener('resize', set)
-      window.removeEventListener('orientationchange', set)
-      root.style.removeProperty('--nav-real')
-      root.style.removeProperty('--footer-real')
+      try { ro && ro.disconnect() } catch { /* ignore */ }
+      try {
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('resize', set)
+          window.removeEventListener('orientationchange', set)
+        }
+        root.style.removeProperty('--nav-real')
+        root.style.removeProperty('--footer-real')
+      } catch { /* ignore */ }
     }
   }, [pathname])
   const { dir, t } = useLang()

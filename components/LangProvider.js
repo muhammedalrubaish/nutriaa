@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { LANGS, applyLangToDocument, readStoredLang, translate, LANG_KEY } from '@/lib/i18n'
+import { storageSet } from '@/lib/safeBrowser'
 
 const LangContext = createContext({
   lang: 'ar',
@@ -9,19 +10,28 @@ const LangContext = createContext({
 })
 
 export function LangProvider({ children }) {
+  // Always start as Arabic so the first client render matches SSR (<Html lang="ar" dir="rtl">).
   const [lang, setLangState] = useState('ar')
+
   useEffect(() => {
-    const next = readStoredLang()
-    setLangState(next)
-    applyLangToDocument(next)
+    try {
+      setLangState(readStoredLang())
+    } catch {
+      setLangState('ar')
+    }
   }, [])
+
+  // lang/dir are applied only after mount, never in the blocking document script.
+  useEffect(() => {
+    try {
+      applyLangToDocument(lang)
+    } catch { /* ignore */ }
+  }, [lang])
+
   const setLang = (next) => {
     const id = next === 'en' ? 'en' : 'ar'
-    try {
-      localStorage.setItem(LANG_KEY, id)
-    } catch { /* ignore quota / private mode */ }
+    storageSet('local', LANG_KEY, id)
     setLangState(id)
-    applyLangToDocument(id)
   }
   const value = useMemo(() => {
     const meta = LANGS[lang] || LANGS.ar
