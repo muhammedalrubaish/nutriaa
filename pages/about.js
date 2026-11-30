@@ -8,7 +8,7 @@ import { APP_SUBTITLE, APP_TITLE, COPYRIGHT } from '@/lib/constants'
 // Public (no sign-in needed) so it can be linked from the login page and every footer.
 export default function About() {
   return (
-    <div className="min-h-screen app-bg" dir="rtl">
+    <div className="min-h-screen app-bg">
       <Head>
         <title>عن النظام | {APP_TITLE}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
