@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
+import { storageGet, storageSet } from '@/lib/safeBrowser'
 
 function applyTheme(t) {
   if (typeof document === 'undefined') return
@@ -13,7 +14,7 @@ export default function ThemeToggle() {
   useEffect(() => {
     let t = 'dark'
     try {
-      t = localStorage.getItem('theme') || 'dark'
+      t = storageGet('local', 'theme') || 'dark'
     } catch {}
     setTheme(t)
     applyTheme(t)
@@ -23,9 +24,7 @@ export default function ThemeToggle() {
     setTheme((cur) => {
       const next = cur === 'dark' ? 'light' : 'dark'
       applyTheme(next)
-      try {
-        localStorage.setItem('theme', next)
-      } catch {}
+      storageSet('local', 'theme', next)
       return next
     })
   }, [])
