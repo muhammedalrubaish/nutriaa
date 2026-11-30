@@ -1,11 +1,12 @@
 import bcrypt from 'bcryptjs'
 import { query } from '@/lib/db'
 import { route, newId, str } from '@/lib/api'
-import { PERMS, ROLES, assignableRoles, canManageUser, normalizePermissions } from '@/lib/roles'
+import { PERMS, ROLES, assignableRoles, canAssignPermissionToRole, canManageUser, normalizePermissions } from '@/lib/roles'
 
 const PW_ERROR = 'كلمة المرور يجب أن تكون ٦ أحرف على الأقل'
 const RANK_ERROR = 'لا يمكنك تعديل حساب بنفس صلاحيتك أو أعلى منها'
 const ROLE_ERROR = 'لا يمكنك منح هذه الصلاحية'
+const PERM_GRANT_ERROR = 'لا يمكن منح هذه الصلاحية لهذه المرتبة'
 
 // Rules (enforced here, not only in the UI): you may create, edit or delete only accounts ranked
 // strictly below yours and give only roles below yours. On your own account you may change your
@@ -78,6 +79,9 @@ export default route({
       const permissions = hasPerms ? normalizePermissions(req.body.permissions) : null
       // Changing the role without a new overrides object drops the old overrides, so they don't leak across roles.
       const nextPerms = hasPerms ? permissions : (role !== target.role ? {} : null)
+      if (nextPerms && Object.entries(nextPerms).some(([k, v]) => v === true && !canAssignPermissionToRole(role, k))) {
+        return res.status(400).json({ error: PERM_GRANT_ERROR })
+      }
       try {
         if (password) {
           const hash = await bcrypt.hash(password, 10)

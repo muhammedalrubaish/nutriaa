@@ -51,10 +51,11 @@ function fakeDb(indexes = indexes009()) {
       return ['sun', 'mon', 'tue', 'wed', 'thu', 'sat'].map((day) => ({
         day, main_meal: 'كبسة', optional_item: 'زبادي', optional_item_2: '', optional_item_3: '',
       }))
-    if (/update orders set options = \$1::jsonb where id = \$2/.test(sql)) {
+    if (/update orders set options = \$1::jsonb/.test(sql) && /where id = \$2/.test(sql)) {
       const row = rows.find((r) => r.id === p[1])
       if (!row) return []
       row.options = typeof p[0] === 'string' ? JSON.parse(p[0]) : p[0]
+      row.updated_at = new Date().toISOString()
       return [row]
     }
     if (/insert into orders/.test(sql)) {
