@@ -63,7 +63,7 @@ export default function Footer() {
   const { dir, t } = useLang()
   return (
     <footer ref={bar} data-testid="app-footer" className="app-footer print:hidden" dir={dir}>
-      <span className="app-footer-text">{COPYRIGHT}</span>
+      <span className="app-footer-text" dir="rtl" lang="ar">{COPYRIGHT}</span>
       <Link href="/about" className="app-footer-link" data-testid="about-link">
         {t('footer.about')}
       </Link>

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mockReq, mockRes, sqlRouter, USERS } from './helpers'
-import { can, effectivePerms, homeFor, normalizePermissions, PERMS } from '@/lib/roles'
+import { readFileSync } from 'node:fs'
+import { mockReq, mockRes, USERS } from './helpers'
+import { can, canAssignPermissionToRole, effectivePerms, homeFor, normalizePermissions, PERMS } from '@/lib/roles'
 
 vi.mock('@/lib/db', () => ({ query: vi.fn() }))
 const { query } = await import('@/lib/db')
@@ -28,6 +29,10 @@ describe('per-user permission overrides', () => {
     expect(homeFor(dist)).toBe('/list')
     expect(effectivePerms('specialist')).toContain(PERMS.EDIT_ORDERS)
     expect(effectivePerms('distributor')).not.toContain(PERMS.EDIT_ORDERS)
+    expect(canAssignPermissionToRole('distributor', PERMS.MANAGE_USERS)).toBe(false)
+    expect(canAssignPermissionToRole('specialist', PERMS.MANAGE_USERS)).toBe(false)
+    expect(canAssignPermissionToRole('supervisor', PERMS.MANAGE_USERS)).toBe(true)
+    expect(canAssignPermissionToRole('distributor', PERMS.VIEW_REPORTS)).toBe(true)
   })
 })
 
@@ -35,7 +40,7 @@ describe('PUT /api/users permissions', () => {
   let store
   beforeEach(() => {
     store = Object.values(USERS).map((u) => ({ ...u, permissions: {} }))
-    query.mockImplementation(sqlRouter((sql, p) => {
+    query.mockImplementation(async (sql, p = []) => {
       if (/from users where id = \$1/.test(sql) && /created_at/.test(sql)) {
         const u = store.find((x) => x.id === p[0])
         return u ? [u] : []
@@ -51,7 +56,7 @@ describe('PUT /api/users permissions', () => {
       }
       if (/from users/.test(sql)) return store.map((u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, permissions: u.permissions }))
       return []
-    }))
+    })
   })
 
   it('lets an admin grant and deny individual permissions on an account below them', async () => {
@@ -73,5 +78,32 @@ describe('PUT /api/users permissions', () => {
     }), res)
     expect(res.statusCode).toBe(400)
     expect(store.find((u) => u.id === 'u_sys').permissions).toEqual({})
+  })
+
+  it('refuses granting manage_users to a distributor, even when a supervisor holds that permission', async () => {
+    store.find((u) => u.id === 'u_sup').permissions = { manage_users: true }
+    const res = mockRes()
+    await usersApi(mockReq({
+      method: 'PUT', user: 'u_sup',
+      body: { id: 'u_dist', name: 'موزعة', role: 'distributor', permissions: { manage_users: true } },
+    }), res)
+    expect(res.statusCode).toBe(400)
+    expect(store.find((u) => u.id === 'u_dist').permissions).toEqual({})
+  })
+
+  it('still lets a manager grant manage_users to a supervisor', async () => {
+    const res = mockRes()
+    await usersApi(mockReq({
+      method: 'PUT', user: 'u_mgr',
+      body: { id: 'u_sup', name: 'مشرف', role: 'supervisor', permissions: { manage_users: true } },
+    }), res)
+    expect(res.statusCode).toBe(200)
+    expect(store.find((u) => u.id === 'u_sup').permissions).toEqual({ manage_users: true })
+  })
+
+  it('hides the Allow option for manage_users when the target role cannot receive it', () => {
+    const src = readFileSync(new URL('../pages/users.js', import.meta.url), 'utf8')
+    expect(src).toMatch(/canAssignPermissionToRole\(role, id\)/)
+    expect(src).toMatch(/grantable && <option value="on"/)
   })
 })

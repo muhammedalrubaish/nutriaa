@@ -5,7 +5,7 @@ import Nav from '@/components/Nav'
 import Spinner from '@/components/Spinner'
 import { Alert, Modal, ModalButtons, PageHeader, TextField } from '@/components/forms'
 import { useAuth } from '@/lib/useAuth'
-import { PERMS, PERM_LABELS, PERM_LIST, ROLES, assignableRoles, canManageUser, rankOf, roleName } from '@/lib/roles'
+import { PERMS, PERM_LABELS, PERM_LIST, ROLES, assignableRoles, canManageUser, rankOf, roleName, canAssignPermissionToRole } from '@/lib/roles'
 import { useLang } from '@/components/LangProvider'
 import { APP_TITLE } from '@/lib/constants'
 
@@ -239,7 +239,17 @@ function EditUser({ me, target, onClose, onSaved }) {
           <p className="text-xs muted">لا يمكنك تغيير صلاحية حسابك ({roleName(target.role)}).</p>
         ) : (
           <>
-            <RolePicker roles={assignableRoles(me.role)} value={form.role} onChange={(v) => set('role', v)} />
+            <RolePicker
+              roles={assignableRoles(me.role)}
+              value={form.role}
+              onChange={(v) => {
+                const permissions = { ...form.permissions }
+                for (const k of Object.keys(permissions)) {
+                  if (permissions[k] === true && !canAssignPermissionToRole(v, k)) delete permissions[k]
+                }
+                setForm((f) => ({ ...f, role: v, permissions }))
+              }}
+            />
             <PermEditor
               role={form.role}
               permissions={form.permissions}
@@ -303,7 +313,8 @@ function PermEditor({ role, permissions, onChange, lang, t }) {
         {PERM_LIST.map((id) => {
           const current = permissions[id]
           const defOn = base.has(id)
-          const value = current === true ? 'on' : current === false ? 'off' : 'default'
+          const grantable = canAssignPermissionToRole(role, id)
+          const value = current === true && grantable ? 'on' : current === false ? 'off' : 'default'
           return (
             <div key={id} className="flex items-center justify-between gap-2 rounded-xl card-2 p-2">
               <div className="min-w-0">
@@ -316,7 +327,7 @@ function PermEditor({ role, permissions, onChange, lang, t }) {
                 className="field rounded-lg p-1.5 text-xs shrink-0"
               >
                 <option value="default">{t('users.permDefault')}</option>
-                <option value="on">{t('users.permOn')}</option>
+                {grantable && <option value="on">{t('users.permOn')}</option>}
                 <option value="off">{t('users.permOff')}</option>
               </select>
             </div>

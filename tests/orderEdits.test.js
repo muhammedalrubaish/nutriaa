@@ -141,3 +141,45 @@ describe('orderEditStamp', () => {
     expect(orderEditStamp({}, 'ar')).toBe('')
   })
 })
+
+  it('lets the specialist edit only the note on last week’s order when this week has the same slot', async () => {
+    vi.setSystemTime(new Date('2026-11-17T06:00:00Z'))
+    const oldBody = { ...BODY, day: 'thu', patientName: 'اختبار قديم', notes: 'قديمة' }
+    const oldRes = await post(oldBody, 'u_dist')
+    expect(oldRes.statusCode).toBe(201)
+    const oldId = oldRes.body.order.id
+    const oldMealDate = oldRes.body.order.mealDate
+
+    vi.setSystemTime(new Date('2026-11-24T06:00:00Z'))
+    const fresh = await post({ ...BODY, day: 'thu', patientName: 'اختبار جديد' }, 'u_dist')
+    expect(fresh.statusCode).toBe(201)
+    expect(fresh.body.order.mealDate).not.toBe(oldMealDate)
+
+    const res = await put({ id: oldId, ...oldBody, notes: 'ملاحظة فقط' }, 'u_spec')
+    expect(res.statusCode).toBe(200)
+    expect(res.body.order.notes).toBe('ملاحظة فقط')
+    expect(res.body.order.id).toBe(oldId)
+    expect(res.body.error).toBeUndefined()
+  })
+
+  it('still rejects a same-week ordinary clash, and allows a custom meal beside the ordinary row', async () => {
+    const ordinary = await post({ ...BODY, day: 'thu', room: '130', bed: 3, patientName: 'عادي' }, 'u_dist')
+    expect(ordinary.statusCode).toBe(201)
+    const other = await post({ ...BODY, day: 'sat', room: '130', bed: 3, patientName: 'آخر' }, 'u_dist')
+    expect(other.statusCode).toBe(201)
+    const clash = await put({
+      id: other.body.order.id, ...BODY, day: 'thu', room: '130', bed: 3, patientName: 'آخر',
+    }, 'u_spec')
+    expect(clash.statusCode).toBe(409)
+
+    const custom = await post({
+      ...BODY, day: 'thu', room: '130', bed: 3, patientName: 'عادي', mealType: 'custom', mainMeal: 'وجبة خاصة',
+    }, 'u_spec')
+    expect(custom.statusCode).toBe(201)
+    const editCustom = await put({
+      id: custom.body.order.id, ...BODY, day: 'thu', room: '130', bed: 3, patientName: 'عادي',
+      mealType: 'custom', mainMeal: 'وجبة خاصة', notes: 'ملاحظة المخصصة',
+    }, 'u_spec')
+    expect(editCustom.statusCode).toBe(200)
+    expect(editCustom.body.order.notes).toBe('ملاحظة المخصصة')
+  })

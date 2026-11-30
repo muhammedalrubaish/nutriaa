@@ -24,7 +24,7 @@ export default defineConfig({
   ],
   test: {
     environment: 'node',
-    environmentMatchGlobs: [['tests/listPage.test.js', 'jsdom']],
+    environmentMatchGlobs: [['tests/listPage.test.js', 'jsdom'], ['tests/printBarI18n.test.js', 'jsdom']],
     include: ['tests/**/*.test.js'],
   },
 })
