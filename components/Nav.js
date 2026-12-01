@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import {
-  Building2, CalendarDays, ClipboardEdit, FileSpreadsheet, Info, LayoutDashboard, ListChecks, LogOut, MoreHorizontal, Users,
+  Apple, Building2, CalendarDays, ClipboardEdit, FileSpreadsheet, Info, LayoutDashboard, ListChecks, LogOut, MoreHorizontal, Users,
 } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import LangToggle from './LangToggle'
@@ -23,6 +23,7 @@ const ITEMS = [
   { href: '/import', key: 'nav.import', icon: FileSpreadsheet, perm: PERMS.MANAGE_USERS },
   { href: '/users', key: 'nav.users', icon: Users, perm: PERMS.MANAGE_USERS },
   { href: '/departments', key: 'nav.departments', icon: Building2, perm: PERMS.MANAGE_USERS },
+  { href: '/extras', key: 'nav.extras', icon: Apple, perm: PERMS.MANAGE_EXTRAS },
   { href: '/about', key: 'nav.about', icon: Info, perm: null },
 ]
 

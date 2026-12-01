@@ -67,6 +67,8 @@ describe('language toggle', () => {
     expect(translate('en', 'about.back')).toBe('Back')
     expect(translate('en', 'print.print')).toBe('Print')
     expect(translate('en', 'print.back')).toBe('Back')
+    expect(translate('en', 'print.cardsTitle')).toBe('Meal cards')
+    expect(translate('ar', 'print.cardsTitle')).toBe('بطاقات الوجبات')
     expect(translate('en', 'footer.about')).toBe('About')
     expect(translate('ar', 'about.title')).toBe('عن النظام')
   })

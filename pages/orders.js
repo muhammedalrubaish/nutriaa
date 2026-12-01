@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/useAuth'
 import { useDepartments } from '@/lib/useDepartments'
 import { canAddOnExistingOrder, PERMS } from '@/lib/roles'
 import { OPTIONAL_ITEMS, APP_TITLE, MEAL_TIMES, WEEK_DAYS, labelOf } from '@/lib/constants'
-import { mealPickerNames } from '@/lib/mealLibrary'
+import { displayExtraName, extrasFromNames, parseExtraInput } from '@/lib/extrasCatalog'
 import { useLive } from '@/lib/useLive'
 import { useLang } from '@/components/LangProvider'
 
@@ -49,7 +49,7 @@ export default function Orders() {
   const { departments, byId } = useDepartments({ enabled: !!user })
   const [form, setForm] = useState(EMPTY)
   const [menu, setMenu] = useState(null)
-  const [extraNames, setExtraNames] = useState(OPTIONAL_ITEMS)
+  const [extraItems, setExtraItems] = useState(() => extrasFromNames(OPTIONAL_ITEMS))
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
   const [duplicate, setDuplicate] = useState('')
@@ -65,11 +65,10 @@ export default function Orders() {
       .then((d) => setMenu(d.menu))
       .catch(() => {})
   const loadExtras = () =>
-    fetch('/api/meals')
+    fetch('/api/extras')
       .then((r) => r.json())
       .then((d) => {
-        const names = mealPickerNames(d.meals || [], d.hidden || []).optional
-        if (names.length) setExtraNames(names)
+        if (Array.isArray(d.extras) && d.extras.length) setExtraItems(d.extras)
       })
       .catch(() => {})
   useEffect(() => {
@@ -92,8 +91,9 @@ export default function Orders() {
       extras: f.extras.includes(name) ? f.extras.filter((x) => x !== name) : [...f.extras, name],
     }))
   const addExtraText = () => {
-    const name = form.extraText.trim()
-    if (!name) return
+    const parsed = parseExtraInput(form.extraText)
+    if (!parsed) return
+    const name = parsed.name_ar
     setForm((f) => ({
       ...f,
       extras: f.extras.some((x) => x.toLowerCase() === name.toLowerCase()) ? f.extras : [...f.extras, name],
@@ -382,11 +382,12 @@ export default function Orders() {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {extraNames.map((name) => {
+                  {extraItems.map((item) => {
+                    const name = item.name_ar
                     const on = form.extras.includes(name)
                     return (
                       <button
-                        key={name}
+                        key={item.id || name}
                         type="button"
                         onClick={() => toggleExtra(name)}
                         className={`rounded-full px-3 py-1.5 text-sm border transition-colors ${
@@ -395,7 +396,7 @@ export default function Orders() {
                             : 'card-2 hover:border-sky-500/40'
                         }`}
                       >
-                        {name}
+                        {displayExtraName(item, lang)}
                       </button>
                     )
                   })}
@@ -422,16 +423,16 @@ export default function Orders() {
                     <Plus size={18} />
                   </button>
                 </div>
-                {form.extras.some((x) => !extraNames.includes(x)) && (
+                {form.extras.some((x) => !extraItems.some((i) => i.name_ar === x)) && (
                   <div className="flex flex-wrap gap-1.5">
-                    {form.extras.filter((x) => !extraNames.includes(x)).map((name) => (
+                    {form.extras.filter((x) => !extraItems.some((i) => i.name_ar === x)).map((name) => (
                       <button
                         key={name}
                         type="button"
                         onClick={() => toggleExtra(name)}
                         className="rounded-full px-3 py-1.5 text-sm bg-sky-600 border border-sky-500 text-white font-bold inline-flex items-center gap-1"
                       >
-                        {name}
+                        {displayExtraName(parseExtraInput(name) || { name_ar: name }, lang)}
                         <X size={12} />
                       </button>
                     ))}
