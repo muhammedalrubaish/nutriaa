@@ -68,7 +68,7 @@ export default function List() {
 
   const userName = staff.find((u) => u.username === userFilter)?.label || ''
   // Used as the print window title (the default PDF file name) and the Excel file name.
-  const fileTitle = ['بطاقات الوجبات', userName, date].filter(Boolean).join(' - ')
+  const fileTitle = [t('print.cardsTitle'), userName, date].filter(Boolean).join(' - ')
 
   const canDelete = can(user, PERMS.DELETE_ORDERS)
   const canExport = can(user, PERMS.EXPORT_REPORTS)
